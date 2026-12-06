@@ -8,6 +8,7 @@ export default {
   input: {
     index: "src/index.ts",
     "react/index": "src/react/index.tsx",
+    "usage/index": "src/usage/index.ts",
   },
   output: [
     {
@@ -35,6 +36,7 @@ export default {
   external: [
     "react",
     "react/jsx-runtime",
+    /^@sito\/feature-usage(\/|$)/, // optional peer, only `./usage` imports it
     ...Object.keys(pkg.peerDependencies ?? {}).map((name) => new RegExp(`^${name}(/|$)`)),
   ],
 };
