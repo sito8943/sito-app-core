@@ -10,14 +10,14 @@ export interface CreateI18nOptions<I extends I18nLike> {
   /** The i18next instance (core never imports i18next) */
   i18n: I;
   /** Modules to `use`, in order: e.g. `LanguageDetector`, `initReactI18next` */
-  use?: unknown[];
+  use?: readonly unknown[];
   resources: Record<string, Record<string, unknown>>;
-  namespaces: string[];
+  namespaces: readonly string[];
   defaultNS: string;
   fallbackLng: string;
-  supportedLngs: string[];
+  supportedLngs: readonly string[];
   /** Needs `LanguageDetector` in `use`; omitted: the detector keeps its own defaults */
-  detection?: { order?: string[]; storageKey?: string };
+  detection?: { order?: readonly string[]; storageKey?: string };
   /** Keep `<html lang>` in sync with the language (default true) */
   syncDocumentLang?: boolean;
 }
@@ -34,15 +34,15 @@ export const createI18n = <I extends I18nLike>(options: CreateI18nOptions<I>): I
 
   void i18n.init({
     resources: options.resources,
-    ns: options.namespaces,
+    ns: [...options.namespaces],
     defaultNS: options.defaultNS,
     fallbackLng: options.fallbackLng,
-    supportedLngs: options.supportedLngs,
+    supportedLngs: [...options.supportedLngs],
     load: "languageOnly",
     interpolation: { escapeValue: false },
     ...(detection && {
       detection: {
-        order: detection.order ?? ["localStorage", "navigator"],
+        order: [...(detection.order ?? ["localStorage", "navigator"])],
         ...(detection.storageKey && { lookupLocalStorage: detection.storageKey }),
         caches: ["localStorage"],
       },
