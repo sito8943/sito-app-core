@@ -9,10 +9,11 @@ Every storage key, base URL and endpoint path is an option.
 ```ts
 import { HttpClient, SessionManager /* … */ } from "@sito/app-core"; // headless
 import { ThemeProvider, AccountProvider /* … */ } from "@sito/app-core/react"; // React bindings
+import { ConsentGatedUsageProvider, createUseTrackFeature } from "@sito/app-core/usage"; // needs @sito/feature-usage
 ```
 
 Peers (all optional): `react ^19` and `@tanstack/react-query >=5 <6` (only `./react`),
-`@sito/feature-usage ^0.1.0-alpha` (only the usage provider). i18next is passed in by the app.
+`@sito/feature-usage ^0.1.0-alpha` (only `./usage`). i18next is passed in by the app.
 
 ## http
 
@@ -110,6 +111,8 @@ Restores the stored session on mount, clears the account when the session ends a
 stored account when offline.
 
 ## feature usage
+
+Import from `@sito/app-core/usage` (not `./react`, which never loads `@sito/feature-usage`).
 
 ```tsx
 <ConsentGatedUsageProvider

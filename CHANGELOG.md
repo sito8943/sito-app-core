@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-alpha.2 - 2026-12-06
+
+### Features
+
+- usage: **breaking** `ConsentGatedUsageProvider` and `createUseTrackFeature` moved from `@sito/app-core/react` to the new `@sito/app-core/usage` sub-path, so `./react` no longer imports the optional `@sito/feature-usage` peer ([b3f7d08])
+
+### Fixes
+
+- i18n: `createI18n` options accept `readonly` arrays (`as const` tuples) ([719ec0d])
+
 ## 0.1.0-alpha.1 - 2026-12-06
 
 First alpha. Code ported from `apps/habbit-tracker` (base) with `apps/notes` differences reconciled.
@@ -29,3 +39,6 @@ First alpha. Code ported from `apps/habbit-tracker` (base) with `apps/notes` dif
 [1e911a1]: https://github.com/sito8943/sito-app-core/commit/1e911a1
 [3f0d843]: https://github.com/sito8943/sito-app-core/commit/3f0d843
 [f65809e]: https://github.com/sito8943/sito-app-core/commit/f65809e
+
+[b3f7d08]: https://github.com/sito8943/sito-app-core/commit/b3f7d08
+[719ec0d]: https://github.com/sito8943/sito-app-core/commit/719ec0d

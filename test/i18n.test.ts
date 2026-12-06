@@ -70,4 +70,21 @@ describe("createI18n", () => {
     expect(instance.on).not.toHaveBeenCalled();
     expect(document.documentElement.lang).toBe("");
   });
+
+  it("accepts readonly arrays (as const tuples)", () => {
+    const { instance } = fakeI18n("en");
+    const namespaces = ["common", "habits"] as const;
+    const supportedLngs = ["en", "es"] as const;
+    createI18n({
+      ...base,
+      i18n: instance,
+      namespaces,
+      supportedLngs,
+      use: [] as const,
+      detection: { order: ["navigator"] as const },
+    });
+    expect(instance.init).toHaveBeenCalledWith(
+      expect.objectContaining({ ns: ["common", "habits"], supportedLngs: ["en", "es"] })
+    );
+  });
 });

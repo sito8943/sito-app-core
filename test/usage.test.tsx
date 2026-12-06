@@ -1,7 +1,7 @@
 import { act, render } from "@testing-library/react";
 import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ConsentGatedUsageProvider, createUseTrackFeature } from "../../src/react";
+import { ConsentGatedUsageProvider, createUseTrackFeature } from "../src/usage";
 
 const FEATURES = ["page.home"] as const;
 const useTrackFeature = createUseTrackFeature<(typeof FEATURES)[number]>();
