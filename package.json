@@ -1,0 +1,79 @@
+{
+  "name": "@sito/app-core",
+  "version": "0.1.0-alpha.1",
+  "description": "Headless app plumbing shared by the Sito apps: http, session, auth, query, theme, i18n, feature usage",
+  "author": "Sito",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sito8943/sito-app-core.git"
+  },
+  "type": "module",
+  "packageManager": "pnpm@10.34.4",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js",
+      "require": "./dist/react/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "rollup -c",
+    "prepublishOnly": "pnpm build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "peerDependencies": {
+    "@sito/feature-usage": "^0.1.0-alpha",
+    "@tanstack/react-query": ">=5.0.0 <6",
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@sito/feature-usage": {
+      "optional": true
+    },
+    "@tanstack/react-query": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@rollup/plugin-typescript": "^12.0.0",
+    "@sito/feature-usage": "https://codeload.github.com/sito8943/sito-feature-usage-js/tar.gz/refs/tags/v0.1.0-alpha.4",
+    "@tanstack/react-query": "^5.0.0",
+    "@testing-library/react": "^16.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "eslint": "^9.0.0",
+    "eslint-config-prettier": "^10.0.0",
+    "globals": "^16.0.0",
+    "jsdom": "29.1.1",
+    "prettier": "^3.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "rollup": "^4.0.0",
+    "tslib": "^2.8.0",
+    "typescript": "^6.0.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "4.1.12"
+  }
+}
