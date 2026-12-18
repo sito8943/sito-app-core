@@ -30,6 +30,18 @@ export interface SessionManagerOptions {
   volatileStorage?: SessionStorageLike;
   /** Refresh this long before the access token expires */
   refreshMarginMs?: number;
+  /** Retries after a transient refresh failure (default: 2) */
+  refreshMaxRetries?: number;
+  /** Wait before the first retry, in ms; 0 retries at once (default: 400) */
+  refreshRetryDelayMs?: number;
+  /** Each next retry waits this many times longer (default: 3) */
+  refreshRetryBackoffMultiplier?: number;
+  /**
+   * After a refresh token exhausts its retries, further refreshes with that
+   * same token fail fast with the last error for this long, in ms; 0 disables
+   * (default: 20000)
+   */
+  refreshCooldownMs?: number;
   /** Clock, injectable for tests */
   now?: () => number;
 }
