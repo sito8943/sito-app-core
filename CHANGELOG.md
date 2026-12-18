@@ -52,3 +52,8 @@ First alpha. Code ported from `apps/habbit-tracker` (base) with `apps/notes` dif
 
 [b3f7d08]: https://github.com/sito8943/sito-app-core/commit/b3f7d08
 [719ec0d]: https://github.com/sito8943/sito-app-core/commit/719ec0d
+[f04f37c]: https://github.com/sito8943/sito-app-core/commit/f04f37c
+[3c26e4a]: https://github.com/sito8943/sito-app-core/commit/3c26e4a
+[92c0e31]: https://github.com/sito8943/sito-app-core/commit/92c0e31
+[29a82d4]: https://github.com/sito8943/sito-app-core/commit/29a82d4
+[2c08dab]: https://github.com/sito8943/sito-app-core/commit/2c08dab
