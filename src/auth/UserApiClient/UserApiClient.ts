@@ -1,10 +1,16 @@
 import type { HttpClient, RefreshedTokens, SessionListener, SessionManager } from "../../http";
 
-import type { AuthUser } from "../models";
+import type { AuthDto, AuthUser } from "../models";
 
 import { DEFAULT_AUTH_ENDPOINTS } from "./constants";
 import type { AuthEndpoints } from "./constants";
-import type { ResetPasswordRequest } from "./types";
+import type {
+  ConfirmEmailRequest,
+  RegisterOptions,
+  RegisterRequest,
+  ResendConfirmEmailRequest,
+  ResetPasswordRequest,
+} from "./types";
 import { parseAuthDto, toAuthUser, toRefreshedTokens } from "./utils";
 
 /**
@@ -127,5 +133,43 @@ export class UserApiClient {
       currentPassword,
       newPassword,
     });
+  }
+
+  /**
+   * Creates an account (sito-auth `sign-up`). Stores no session unless
+   * `options.rememberMe` is given and the server returned tokens.
+   * @param data - email, password, repeated password and any extra fields
+   * @param options - whether to start a session from the response
+   * @returns the created account and the tokens the server issued
+   */
+  async register<TExtra extends object = object>(
+    data: RegisterRequest<TExtra>,
+    options: RegisterOptions = {}
+  ): Promise<AuthDto> {
+    const dto = parseAuthDto(
+      await this.http.post<unknown>(this.endpoints.SignUp, data, { auth: false })
+    );
+    if (options.rememberMe !== undefined)
+      this.session.start({ ...toRefreshedTokens(dto), remember: options.rememberMe });
+    return dto;
+  }
+
+  /** Alias of {@link UserApiClient.register} */
+  signUp = this.register.bind(this);
+
+  /**
+   * Sends the confirmation email again
+   * @param data - account email and optional redirect URL
+   */
+  async resendConfirmEmail(data: ResendConfirmEmailRequest): Promise<void> {
+    await this.http.post(this.endpoints.ResendConfirmEmail, data, { auth: false });
+  }
+
+  /**
+   * Confirms an email address from the link's token hash
+   * @param data - `tokenHash` and link `type` from the email link
+   */
+  async confirmEmail(data: ConfirmEmailRequest): Promise<void> {
+    await this.http.post(this.endpoints.ConfirmEmail, data, { auth: false });
   }
 }

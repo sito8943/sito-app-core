@@ -7,6 +7,9 @@ export interface AuthEndpoints {
   ForgotPassword: string;
   ResetPassword: string;
   ChangePassword: string;
+  SignUp: string;
+  ResendConfirmEmail: string;
+  ConfirmEmail: string;
 }
 
 /** Default sito-auth paths; override any of them per client */
@@ -18,6 +21,9 @@ export const DEFAULT_AUTH_ENDPOINTS: Readonly<AuthEndpoints> = {
   ForgotPassword: "/auth/password/forgot",
   ResetPassword: "/auth/password/reset",
   ChangePassword: "/auth/password/change",
+  SignUp: "/auth/sign-up",
+  ResendConfirmEmail: "/auth/email/confirm/resend",
+  ConfirmEmail: "/auth/email/confirm",
 };
 
 /** Only `recovery` links can reset a password */
