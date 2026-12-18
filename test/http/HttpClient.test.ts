@@ -202,4 +202,20 @@ describe("HttpClient", () => {
     expect(error).toBeInstanceOf(HttpError);
     expect((error as HttpError).requestId).toBeUndefined();
   });
+  it("passes client-level credentials to fetch, overridable per request", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockImplementation(async () => jsonResponse(200, {}));
+    const http = new HttpClient({ baseUrl: "https://api.test", fetchFn, credentials: "include" });
+
+    await http.get("/a");
+    await http.get("/b", { credentials: "omit" });
+
+    expect(fetchFn.mock.calls[0]?.[1]?.credentials).toBe("include");
+    expect(fetchFn.mock.calls[1]?.[1]?.credentials).toBe("omit");
+  });
+
+  it("does not set credentials unless configured", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockImplementation(async () => jsonResponse(200, {}));
+    await new HttpClient({ baseUrl: "https://api.test", fetchFn }).get("/a");
+    expect(fetchFn.mock.calls[0]?.[1]).not.toHaveProperty("credentials");
+  });
 });
