@@ -1,3 +1,9 @@
+import { isHttpError } from "../HttpError";
+
+import {
+  DEFINITIVE_REFRESH_FAILURE_STATUSES,
+  RETRYABLE_REFRESH_FAILURE_STATUSES,
+} from "./constants";
 import type { SessionTokens } from "./types";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -42,3 +48,17 @@ export const getJwtExpiry = (token: string): number | null => {
     return null;
   }
 };
+
+/**
+ * @param error - caught refresh error
+ * @returns whether the server rejected the refresh token for good (no retry; sign out)
+ */
+export const isDefinitiveRefreshFailure = (error: unknown): boolean =>
+  isHttpError(error, ...DEFINITIVE_REFRESH_FAILURE_STATUSES);
+
+/**
+ * @param error - caught refresh error
+ * @returns whether the failure looks transient (network, timeout, 5xx, throttling)
+ */
+export const isRetryableRefreshFailure = (error: unknown): boolean =>
+  isHttpError(error, ...RETRYABLE_REFRESH_FAILURE_STATUSES);

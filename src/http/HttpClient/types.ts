@@ -12,6 +12,8 @@ export interface HttpClientOptions {
   session?: SessionManager;
   /** Injectable for tests (default: global fetch) */
   fetchFn?: typeof fetch;
+  /** Passed to every fetch (e.g. "include" for cookie sessions); overridable per request */
+  credentials?: RequestCredentials;
 }
 
 export interface RequestOptions {
@@ -26,4 +28,6 @@ export interface RequestOptions {
   auth?: boolean | "optional";
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  /** Overrides the client-level `credentials` for this request */
+  credentials?: RequestCredentials;
 }

@@ -1,8 +1,11 @@
-import { HttpError, isHttpError } from "../HttpError";
+import { HttpError } from "../HttpError";
 
 import {
+  DEFAULT_REFRESH_COOLDOWN_MS,
   DEFAULT_REFRESH_MARGIN_MS,
-  DEFINITIVE_REFRESH_FAILURE_STATUSES,
+  DEFAULT_REFRESH_MAX_RETRIES,
+  DEFAULT_REFRESH_RETRY_BACKOFF_MULTIPLIER,
+  DEFAULT_REFRESH_RETRY_DELAY_MS,
   SESSION_EXPIRED_MESSAGE,
 } from "./constants";
 import type {
@@ -12,7 +15,7 @@ import type {
   SessionStorageLike,
   SessionTokens,
 } from "./types";
-import { parseStoredSession } from "./utils";
+import { isDefinitiveRefreshFailure, isRetryableRefreshFailure, parseStoredSession } from "./utils";
 
 /**
  * Owns the access/refresh tokens: storage, expiry checks and refresh.
@@ -25,7 +28,13 @@ export class SessionManager {
   private readonly persistentStorage: SessionStorageLike;
   private readonly volatileStorage: SessionStorageLike;
   private readonly refreshMarginMs: number;
+  private readonly refreshMaxRetries: number;
+  private readonly refreshRetryDelayMs: number;
+  private readonly refreshRetryBackoffMultiplier: number;
+  private readonly refreshCooldownMs: number;
   private readonly now: () => number;
+  /** Last transient failure per refresh token; memory only, never logged */
+  private cooldown: { refreshToken: string; until: number; error: unknown } | null = null;
   private readonly listeners = new Set<SessionListener>();
   private inflightRefresh: Promise<string> | null = null;
 
@@ -35,6 +44,11 @@ export class SessionManager {
     this.persistentStorage = options.persistentStorage ?? window.localStorage;
     this.volatileStorage = options.volatileStorage ?? window.sessionStorage;
     this.refreshMarginMs = options.refreshMarginMs ?? DEFAULT_REFRESH_MARGIN_MS;
+    this.refreshMaxRetries = options.refreshMaxRetries ?? DEFAULT_REFRESH_MAX_RETRIES;
+    this.refreshRetryDelayMs = options.refreshRetryDelayMs ?? DEFAULT_REFRESH_RETRY_DELAY_MS;
+    this.refreshRetryBackoffMultiplier =
+      options.refreshRetryBackoffMultiplier ?? DEFAULT_REFRESH_RETRY_BACKOFF_MULTIPLIER;
+    this.refreshCooldownMs = options.refreshCooldownMs ?? DEFAULT_REFRESH_COOLDOWN_MS;
     this.now = options.now ?? Date.now;
   }
 
@@ -63,6 +77,7 @@ export class SessionManager {
   start(tokens: SessionTokens): void {
     const target = tokens.remember ? this.persistentStorage : this.volatileStorage;
     const other = tokens.remember ? this.volatileStorage : this.persistentStorage;
+    this.cooldown = null;
     other.removeItem(this.storageKey);
     target.setItem(this.storageKey, JSON.stringify(tokens));
     this.notify(tokens);
@@ -129,19 +144,47 @@ export class SessionManager {
     }
 
     const usedRefreshToken = tokens.refreshToken;
-    try {
-      const next = await this.refresher(usedRefreshToken);
-      this.start({ ...next, remember: tokens.remember });
-      return next.accessToken;
-    } catch (error) {
-      if (!isHttpError(error, ...DEFINITIVE_REFRESH_FAILURE_STATUSES)) throw error;
-      // Another tab may have rotated the token meanwhile: adopt its tokens
-      const latest = this.getTokens();
-      if (latest?.refreshToken && latest.refreshToken !== usedRefreshToken)
-        return latest.accessToken;
-      this.clear();
-      throw error;
+    // Same token failed transiently a moment ago: do not hammer the server
+    if (this.cooldown) {
+      if (this.cooldown.refreshToken === usedRefreshToken && this.now() < this.cooldown.until)
+        throw this.cooldown.error;
+      this.cooldown = null;
     }
+
+    let attempt = 0;
+    for (;;) {
+      try {
+        const next = await this.refresher(usedRefreshToken);
+        this.start({ ...next, remember: tokens.remember });
+        return next.accessToken;
+      } catch (error) {
+        if (isDefinitiveRefreshFailure(error)) {
+          this.cooldown = null;
+          // Another tab may have rotated the token meanwhile: adopt its tokens
+          const latest = this.getTokens();
+          if (latest?.refreshToken && latest.refreshToken !== usedRefreshToken)
+            return latest.accessToken;
+          this.clear();
+          throw error;
+        }
+        if (isRetryableRefreshFailure(error) && attempt < this.refreshMaxRetries) {
+          await this.wait(this.refreshRetryDelayMs * this.refreshRetryBackoffMultiplier ** attempt);
+          attempt += 1;
+          continue;
+        }
+        if (this.refreshCooldownMs > 0)
+          this.cooldown = {
+            refreshToken: usedRefreshToken,
+            until: this.now() + this.refreshCooldownMs,
+            error,
+          };
+        throw error;
+      }
+    }
+  }
+
+  private wait(ms: number): Promise<void> {
+    return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
   }
 
   private notify(tokens: SessionTokens | null): void {

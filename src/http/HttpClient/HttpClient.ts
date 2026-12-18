@@ -1,7 +1,12 @@
 import { HttpError, isHttpError } from "../HttpError";
 import type { SessionManager } from "../SessionManager";
 
-import { HttpMethod, NETWORK_ERROR_STATUS, NO_SESSION_MESSAGE } from "./constants";
+import {
+  HttpMethod,
+  NETWORK_ERROR_STATUS,
+  NO_SESSION_MESSAGE,
+  REQUEST_ID_HEADER,
+} from "./constants";
 import type { HttpClientOptions, RequestOptions } from "./types";
 import { buildUrl, getBodyMessage, readBody } from "./utils";
 
@@ -14,10 +19,12 @@ export class HttpClient {
   private readonly baseUrl: string;
   private readonly session: SessionManager | undefined;
   private readonly fetchFn: typeof fetch;
+  private readonly credentials: RequestCredentials | undefined;
 
   constructor(options: HttpClientOptions) {
     this.baseUrl = options.baseUrl;
     this.session = options.session;
+    this.credentials = options.credentials;
     this.fetchFn = options.fetchFn ?? ((input, init) => fetch(input, init));
   }
 
@@ -80,6 +87,7 @@ export class HttpClient {
 
   private async send<T>(path: string, options: RequestOptions, token: string | null): Promise<T> {
     const { method = HttpMethod.Get, body, query, headers, signal } = options;
+    const credentials = options.credentials ?? this.credentials;
 
     const requestHeaders: Record<string, string> = {
       Accept: "application/json",
@@ -97,6 +105,7 @@ export class HttpClient {
         headers: requestHeaders,
         body: body === undefined || isForm ? body : JSON.stringify(body),
         signal,
+        ...(credentials ? { credentials } : {}),
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") throw error;
@@ -111,7 +120,8 @@ export class HttpClient {
       throw new HttpError(
         response.status,
         getBodyMessage(data, response.statusText || `HTTP ${response.status}`),
-        data
+        data,
+        response.headers.get(REQUEST_ID_HEADER) ?? undefined
       );
     return data as T;
   }

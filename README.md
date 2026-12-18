@@ -26,8 +26,36 @@ const habits = await api.get<Habit[]>("/habits"); // Bearer token; refreshed and
 await api.post("/public", body, { auth: false });
 ```
 
-`HttpError` has `status` and `body`; `isHttpError(e, 401, 403)` narrows. Status `0` means the request
+`HttpError` has `status`, `body` and `requestId` (the response's `X-Request-Id`, when sent);
+`isHttpError(e, 401, 403)` narrows. Status `0` means the request
 never reached the server. `AbortError` passes through.
+
+Cookie sessions: `new HttpClient({ baseUrl, credentials: "include" })` (or `credentials` per request).
+
+**Refresh robustness.** `SessionManager` keeps refresh single-flight and, on transient failures
+(status 0, 408, 425, 429, 500, 502, 503, 504), retries up to `refreshMaxRetries` (2) waiting
+`refreshRetryDelayMs` (400) × `refreshRetryBackoffMultiplier` (3) each time. A refresh token that
+exhausts its retries fails fast with the last error for `refreshCooldownMs` (20000; 0 disables); the
+cooldown is held in memory per refresh token, so a rotated token is never blocked. 400/401/403 are
+definitive: no retry, the session is cleared (unless another tab already rotated the token).
+
+**Migrating a `@sito/dashboard-app` session** (loose localStorage keys) before first use:
+
+```ts
+migrateLegacySession(session, {
+  keys: {
+    accessToken: "user",
+    remember: "remember",
+    refreshToken: "refreshToken",
+    expiresAt: "accessTokenExpiresAt",
+  },
+  // storage: localStorage, honorRemember: false
+});
+```
+
+Idempotent; skipped when a session exists. The legacy app kept every session in localStorage, so the
+migrated session is persistent (`remember: true`) and nobody is signed out; `honorRemember: true`
+puts `remember: "false"` sessions in the volatile storage instead. Legacy keys are removed.
 
 ## auth
 
@@ -37,8 +65,8 @@ session.setRefresher((refreshToken) => user.refresh(refreshToken));
 await user.signIn(email, password, rememberMe); // starts the session, returns AuthUser
 ```
 
-Methods: `signIn`, `refresh`, `getSession`, `signOut`, `forgotPassword`, `resetPassword`,
-`changePassword`, `hasSession`, `onSessionChange`. Default paths: `DEFAULT_AUTH_ENDPOINTS`.
+Methods: `signIn`, `register` (alias `signUp`), `resendConfirmEmail`, `confirmEmail`, `refresh`,
+`getSession`, `signOut`, `forgotPassword`, `resetPassword`, `changePassword`, `hasSession`, `onSessionChange`. Default paths: `DEFAULT_AUTH_ENDPOINTS`.
 
 ## query
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- http: `HttpError.requestId`, read from the `X-Request-Id` response header on every failed response ([f04f37c])
+- http: `HttpClient` `credentials` option (client-wide, overridable per request) ([3c26e4a])
+- http: `SessionManager` retries transient refresh failures with backoff (`refreshMaxRetries`, `refreshRetryDelayMs`, `refreshRetryBackoffMultiplier`), adds a per-refresh-token failure cooldown (`refreshCooldownMs`), and treats 403 as a definitive rejection ([92c0e31])
+- http: `migrateLegacySession` moves a `@sito/dashboard-app` localStorage session into a `SessionManager` ([29a82d4])
+- auth: `UserApiClient.register` (alias `signUp`), `resendConfirmEmail` and `confirmEmail`; new `SignUp`, `ResendConfirmEmail`, `ConfirmEmail` endpoints in `DEFAULT_AUTH_ENDPOINTS` ([2c08dab])
+
 ## 0.1.0-alpha.2 - 2026-12-06
 
 ### Features
@@ -42,3 +52,8 @@ First alpha. Code ported from `apps/habbit-tracker` (base) with `apps/notes` dif
 
 [b3f7d08]: https://github.com/sito8943/sito-app-core/commit/b3f7d08
 [719ec0d]: https://github.com/sito8943/sito-app-core/commit/719ec0d
+[f04f37c]: https://github.com/sito8943/sito-app-core/commit/f04f37c
+[3c26e4a]: https://github.com/sito8943/sito-app-core/commit/3c26e4a
+[92c0e31]: https://github.com/sito8943/sito-app-core/commit/92c0e31
+[29a82d4]: https://github.com/sito8943/sito-app-core/commit/29a82d4
+[2c08dab]: https://github.com/sito8943/sito-app-core/commit/2c08dab

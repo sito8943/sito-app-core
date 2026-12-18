@@ -5,8 +5,10 @@ import type { SessionTokens } from "../../src/http";
 import { createMemoryStorage } from "../helpers";
 
 const NOW = 1_000_000;
+const clock = { now: NOW };
 
 const setup = (tokens?: Partial<SessionTokens>) => {
+  clock.now = NOW;
   const persistentStorage = createMemoryStorage();
   const volatileStorage = createMemoryStorage();
   const refresher = vi.fn();
@@ -15,7 +17,8 @@ const setup = (tokens?: Partial<SessionTokens>) => {
     persistentStorage,
     volatileStorage,
     refresher,
-    now: () => NOW,
+    refreshRetryDelayMs: 0,
+    now: () => clock.now,
   });
   if (tokens)
     session.start({
@@ -166,5 +169,170 @@ describe("SessionManager", () => {
     });
     expect(make("app_b").hasSession()).toBe(false);
     expect(make("app_a").hasSession()).toBe(true);
+  });
+  describe("refresh robustness", () => {
+    const tokens = (refreshToken: string) => ({
+      accessToken: "access-2",
+      refreshToken,
+      accessTokenExpiresAt: null,
+    });
+
+    it("retries transient failures and succeeds", async () => {
+      const { session, refresher } = setup({});
+      refresher
+        .mockRejectedValueOnce(new HttpError(503, "down"))
+        .mockRejectedValueOnce(new HttpError(0, "Failed to fetch"))
+        .mockResolvedValue(tokens("refresh-2"));
+
+      await expect(session.refresh()).resolves.toBe("access-2");
+      expect(refresher).toHaveBeenCalledTimes(3);
+      expect(refresher).toHaveBeenCalledWith("refresh-1");
+    });
+
+    it("gives up after 2 retries and keeps the session", async () => {
+      const { session, refresher } = setup({});
+      refresher.mockRejectedValue(new HttpError(502, "bad gateway"));
+
+      await expect(session.refresh()).rejects.toMatchObject({ status: 502 });
+      expect(refresher).toHaveBeenCalledTimes(3);
+      expect(session.getTokens()?.refreshToken).toBe("refresh-1");
+    });
+
+    it("honours a custom retry count", async () => {
+      const { refresher } = setup({});
+      const session = new SessionManager({
+        storageKey: "k",
+        persistentStorage: createMemoryStorage(),
+        volatileStorage: createMemoryStorage(),
+        refresher,
+        refreshMaxRetries: 0,
+      });
+      session.start({
+        accessToken: "a",
+        refreshToken: "r",
+        accessTokenExpiresAt: null,
+        remember: true,
+      });
+      refresher.mockRejectedValue(new HttpError(500, "x"));
+      await expect(session.refresh()).rejects.toMatchObject({ status: 500 });
+      expect(refresher).toHaveBeenCalledTimes(1);
+    });
+
+    it("waits with exponential backoff between retries", async () => {
+      vi.useFakeTimers();
+      try {
+        const refresher = vi.fn().mockRejectedValue(new HttpError(500, "x"));
+        const session = new SessionManager({
+          storageKey: "k",
+          persistentStorage: createMemoryStorage(),
+          volatileStorage: createMemoryStorage(),
+          refresher,
+        });
+        session.start({
+          accessToken: "a",
+          refreshToken: "r",
+          accessTokenExpiresAt: null,
+          remember: true,
+        });
+        const result = session.refresh().catch((e: unknown) => e);
+        await vi.advanceTimersByTimeAsync(399);
+        expect(refresher).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(refresher).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(1199);
+        expect(refresher).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(refresher).toHaveBeenCalledTimes(3);
+        await result;
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it.each([401, 403])("signs out without retrying on a definitive %i", async (status) => {
+      const { session, refresher } = setup({});
+      refresher.mockRejectedValue(new HttpError(status, "no"));
+
+      await expect(session.refresh()).rejects.toMatchObject({ status });
+      expect(refresher).toHaveBeenCalledTimes(1);
+      expect(session.hasSession()).toBe(false);
+    });
+
+    it("does not retry non-transient client errors", async () => {
+      const { session, refresher } = setup({});
+      refresher.mockRejectedValue(new HttpError(404, "nope"));
+      await expect(session.refresh()).rejects.toMatchObject({ status: 404 });
+      expect(refresher).toHaveBeenCalledTimes(1);
+      expect(session.hasSession()).toBe(true);
+    });
+
+    it("fails fast during the cooldown of the same refresh token", async () => {
+      const { session, refresher } = setup({});
+      refresher.mockRejectedValue(new HttpError(500, "down"));
+      await expect(session.refresh()).rejects.toMatchObject({ status: 500 });
+      expect(refresher).toHaveBeenCalledTimes(3);
+
+      clock.now = NOW + 19_999;
+      await expect(session.refresh()).rejects.toMatchObject({ status: 500 });
+      expect(refresher).toHaveBeenCalledTimes(3);
+
+      clock.now = NOW + 20_000;
+      refresher.mockResolvedValue(tokens("refresh-2"));
+      await expect(session.refresh()).resolves.toBe("access-2");
+    });
+
+    it("ignores the cooldown once the refresh token changed", async () => {
+      const { session, refresher } = setup({});
+      refresher.mockRejectedValue(new HttpError(500, "down"));
+      await expect(session.refresh()).rejects.toMatchObject({ status: 500 });
+
+      session.start({
+        accessToken: "access-9",
+        refreshToken: "refresh-9",
+        accessTokenExpiresAt: null,
+        remember: true,
+      });
+      refresher.mockResolvedValue(tokens("refresh-10"));
+      await expect(session.refresh()).resolves.toBe("access-2");
+      expect(refresher).toHaveBeenLastCalledWith("refresh-9");
+    });
+
+    it("disables the cooldown with refreshCooldownMs: 0", async () => {
+      const { refresher } = setup({});
+      const session = new SessionManager({
+        storageKey: "k",
+        persistentStorage: createMemoryStorage(),
+        volatileStorage: createMemoryStorage(),
+        refresher,
+        refreshMaxRetries: 0,
+        refreshCooldownMs: 0,
+      });
+      session.start({
+        accessToken: "a",
+        refreshToken: "r",
+        accessTokenExpiresAt: null,
+        remember: true,
+      });
+      refresher.mockRejectedValue(new HttpError(500, "x"));
+      await expect(session.refresh()).rejects.toBeDefined();
+      await expect(session.refresh()).rejects.toBeDefined();
+      expect(refresher).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps refresh single-flight across retries", async () => {
+      const { session, refresher } = setup({});
+      refresher
+        .mockRejectedValueOnce(new HttpError(503, "down"))
+        .mockResolvedValue(tokens("refresh-2"));
+      await Promise.all([session.refresh(), session.refresh(), session.refresh()]);
+      expect(refresher).toHaveBeenCalledTimes(2);
+    });
+
+    it("never puts token values in the errors it raises", async () => {
+      const { session, refresher } = setup({});
+      refresher.mockRejectedValue(new HttpError(500, "down"));
+      const error = (await session.refresh().catch((e: unknown) => e)) as Error;
+      expect(`${error.message} ${JSON.stringify(error)}`).not.toContain("refresh-1");
+    });
   });
 });
