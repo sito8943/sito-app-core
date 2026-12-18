@@ -45,3 +45,27 @@ export interface SessionManagerOptions {
   /** Clock, injectable for tests */
   now?: () => number;
 }
+
+/** localStorage key names of a legacy `@sito/dashboard-app` session */
+export interface LegacySessionKeys {
+  /** Raw access token (dashboard-app default: "user") */
+  accessToken: string;
+  /** "true" / "false" (default: "remember") */
+  remember?: string;
+  /** Raw refresh token (default: "refreshToken") */
+  refreshToken?: string;
+  /** ISO date string (default: "accessTokenExpiresAt") */
+  expiresAt?: string;
+}
+
+export interface LegacySessionOptions {
+  keys: LegacySessionKeys;
+  /** Where the legacy keys live (default: localStorage) */
+  storage?: SessionStorageLike;
+  /**
+   * Respect a legacy `remember` of "false" by migrating into the volatile
+   * storage. Default false: the legacy app stored every session in
+   * localStorage, so the migrated session is persistent and users stay signed in.
+   */
+  honorRemember?: boolean;
+}

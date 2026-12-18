@@ -1,4 +1,5 @@
 export { SessionManager } from "./SessionManager";
+export { migrateLegacySession } from "./migrateLegacySession";
 export {
   getJwtExpiry,
   isDefinitiveRefreshFailure,
@@ -6,6 +7,8 @@ export {
   parseStoredSession,
 } from "./utils";
 export type {
+  LegacySessionKeys,
+  LegacySessionOptions,
   RefreshedTokens,
   SessionListener,
   SessionManagerOptions,
