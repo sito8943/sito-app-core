@@ -1,7 +1,12 @@
 import { HttpError, isHttpError } from "../HttpError";
 import type { SessionManager } from "../SessionManager";
 
-import { HttpMethod, NETWORK_ERROR_STATUS, NO_SESSION_MESSAGE } from "./constants";
+import {
+  HttpMethod,
+  NETWORK_ERROR_STATUS,
+  NO_SESSION_MESSAGE,
+  REQUEST_ID_HEADER,
+} from "./constants";
 import type { HttpClientOptions, RequestOptions } from "./types";
 import { buildUrl, getBodyMessage, readBody } from "./utils";
 
@@ -111,7 +116,8 @@ export class HttpClient {
       throw new HttpError(
         response.status,
         getBodyMessage(data, response.statusText || `HTTP ${response.status}`),
-        data
+        data,
+        response.headers.get(REQUEST_ID_HEADER) ?? undefined
       );
     return data as T;
   }

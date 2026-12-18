@@ -184,4 +184,22 @@ describe("HttpClient", () => {
       message: "Failed to fetch",
     });
   });
+  it("reads X-Request-Id from failed responses", async () => {
+    const { http, fetchFn } = setup();
+    fetchFn.mockResolvedValue(
+      new Response(JSON.stringify({ message: "boom" }), {
+        status: 500,
+        headers: { "X-Request-Id": "req-42" },
+      })
+    );
+    await expect(http.get("/a")).rejects.toMatchObject({ status: 500, requestId: "req-42" });
+  });
+
+  it("leaves requestId undefined when the header is absent", async () => {
+    const { http, fetchFn } = setup();
+    fetchFn.mockResolvedValue(jsonResponse(500, { message: "boom" }));
+    const error = await http.get("/a").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(HttpError);
+    expect((error as HttpError).requestId).toBeUndefined();
+  });
 });

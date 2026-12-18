@@ -12,3 +12,6 @@ export type HttpMethod = (typeof HttpMethod)[keyof typeof HttpMethod];
 export const NETWORK_ERROR_STATUS = 0;
 
 export const NO_SESSION_MESSAGE = "No active session";
+
+/** Response header carrying the server correlation id */
+export const REQUEST_ID_HEADER = "X-Request-Id";
